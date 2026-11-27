@@ -68,7 +68,7 @@ def aiden_request(message, request_id=None):
             {"role": "user", "content": message},
         ],
         "temperature": 0.2,
-        "max_tokens": 96,
+        "max_tokens": 128,
         "stream": False,
     }
     if request_id:
@@ -217,11 +217,14 @@ def ask():
 
 @app.route("/think", methods=["GET", "POST"])
 def think():
+    allow_experimental_model = False
     if request.method == "POST":
         data = request.get_json(silent=True) or {}
         q = str(data.get("message", data.get("q", "")))
+        allow_experimental_model = data.get("experimental_model") is True
     else:
         q = request.args.get("q", "")
+        allow_experimental_model = request.args.get("experimental_model", "").lower() == "true"
 
     if not q.strip():
         return jsonify({"error": "Пустой запрос", "engine": "TRIAD+TinyLlama"}), 400
@@ -243,21 +246,48 @@ def think():
                 "answer_verified": True,
                 "model_skipped": "TRIAD returned an exact calculation.",
             })
-        # TinyLlama has a 1024-token context. Keep the input compact and
-        # reserve room for the generated answer to avoid HTTP 400 overflow.
-        triad_summary = {
-            "answer": str(triad.get("answer", ""))[:320],
-            "calculation": triad.get("calculation"),
-            "trace": triad.get("trace"),
-        }
-        context = (
-            "Вопрос: " + q.strip()[:240]
-            + "\nФакты TRIAD: "
-            + json.dumps(triad_summary, ensure_ascii=False, separators=(",", ":"))
-            + "\nОтветь по-русски, кратко, только по фактам TRIAD. "
-            + "Не выдумывай."
-        )
-        answer, timings = aiden_request(context, request_id=request_id)
+        # Preserve TRIAD evidence verbatim when lexical retrieval found a
+        # reasonably relevant record. A small model must not paraphrase or
+        # distort source records and their uncertainty labels.
+        memories = triad.get("memories") or []
+        top_score = 0.0
+        if memories:
+            try:
+                top_score = float(memories[0].get("score", 0.0))
+            except (TypeError, ValueError, AttributeError):
+                top_score = 0.0
+        if memories and top_score >= 0.14:
+            return jsonify({
+                "status": "ok",
+                "request_id": request_id,
+                "answer": triad.get("answer", ""),
+                "engine": "TRIAD-evidence",
+                "triad": triad,
+                "experimental": False,
+                "answer_verified": False,
+                "evidence_retrieved": True,
+                "model_skipped": "Relevant local records are returned unchanged; no semantic verification is claimed.",
+            })
+
+        # TinyLlama has not passed Russian-language quality checks. Keep
+        # Russian general questions evidence-first by default; an explicit
+        # request flag is required to test the experimental model anyway.
+        if is_mostly_cyrillic(q.strip()) and not allow_experimental_model:
+            return jsonify({
+                "status": "ok",
+                "request_id": request_id,
+                "answer": triad.get("answer", ""),
+                "engine": "TRIAD-insufficient-evidence",
+                "triad": triad,
+                "experimental": False,
+                "answer_verified": False,
+                "evidence_retrieved": False,
+                "model_skipped": "Russian TinyLlama output is not reliable yet; set experimental_model=true to opt in to an unverified test.",
+            })
+
+        # For other general questions, or an explicit experimental opt-in,
+        # ask the model directly rather than burying the question in memory text.
+        answer, timings = aiden_request(q.strip()[:600], request_id=request_id)
         model_fallback = None
         engine = "TRIAD+TinyLlama-local"
         if not is_mostly_cyrillic(answer):

@@ -74,11 +74,12 @@ Run the local bridge from Termux by sending one JSON object on stdin:
 printf '%s\\n' '{"message":"Привет, Айден"}' | python3 ~/AIDEN-CORE/bin/chatgpt_bridge.py
 ```
 
-The bridge routes the message through WOV `/think` (TRIAD + local TinyLlama), returns the result to the caller, and stores both sides in Pikachu's SQLite memory with bridge labels. It binds only to the phone's loopback services and requires no cloud API key. The current ChatGPT conversation can invoke it through the already-connected Desktop Commander Remote tool.
+The bridge routes the message through WOV `/think`, returns the result to the caller, and stores both sides in Pikachu's SQLite memory with bridge labels. WOV returns exact TRIAD calculations directly; sufficiently matched local memory records are returned unchanged; otherwise the raw question is sent to the experimental TinyLlama model. It binds only to the phone's loopback services and requires no cloud API key. The current ChatGPT conversation can invoke it through the already-connected Desktop Commander Remote tool.
 
 Limitations:
 - It does not inject messages into the ChatGPT Android app or synchronize other ChatGPT chats.
-- Local model answers are experimental; `answer_verified` reports whether TRIAD marked the answer verified.
+- `answer_verified=true` is currently reserved for exact TRIAD calculations. Memory retrieval and model-generated answers are not semantically verified.
+- TinyLlama is weak on Russian general-knowledge questions; API availability does not imply answer quality. Treat its output as experimental. Russian general questions on WOV `/think` now return TRIAD's no-evidence response by default; pass `experimental_model: true` only when deliberately testing the unverified model. The direct `/aiden` route remains experimental.
 - The AIDEN Control APK remains a separate local WebView companion and must be installed by the user through Android's package installer.
 
 
