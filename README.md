@@ -62,3 +62,21 @@ python3 -m pytest -q voice_gateway/test_app.py hands/test_apk_builder.py hands/t
 ```
 
 The local TinyLlama path is experimental; API availability does not by itself guarantee answer quality or TRIAD verification.
+
+
+## ChatGPT ↔ AIDEN bridge
+
+The configured phone can be reached from the current ChatGPT conversation through the authenticated Desktop Commander Remote connection. This is a tool-mediated bridge, not access to ChatGPT's private app session or hidden model internals.
+
+Run the local bridge from Termux by sending one JSON object on stdin:
+
+```sh
+printf '%s\\n' '{"message":"Привет, Айден"}' | python3 ~/AIDEN-CORE/bin/chatgpt_bridge.py
+```
+
+The bridge routes the message through WOV `/think` (TRIAD + local TinyLlama), returns the result to the caller, and stores both sides in Pikachu's SQLite memory with bridge labels. It binds only to the phone's loopback services and requires no cloud API key. The current ChatGPT conversation can invoke it through the already-connected Desktop Commander Remote tool.
+
+Limitations:
+- It does not inject messages into the ChatGPT Android app or synchronize other ChatGPT chats.
+- Local model answers are experimental; `answer_verified` reports whether TRIAD marked the answer verified.
+- The AIDEN Control APK remains a separate local WebView companion and must be installed by the user through Android's package installer.
