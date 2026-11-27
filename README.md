@@ -80,3 +80,12 @@ Limitations:
 - It does not inject messages into the ChatGPT Android app or synchronize other ChatGPT chats.
 - Local model answers are experimental; `answer_verified` reports whether TRIAD marked the answer verified.
 - The AIDEN Control APK remains a separate local WebView companion and must be installed by the user through Android's package installer.
+
+
+Quick local command-line entry point:
+
+```sh
+~/AIDEN-CORE/bin/aiden-bridge "Привет, Айден"
+```
+
+This invokes the same ChatGPT-to-AIDEN bridge and records the exchange in Pikachu memory.

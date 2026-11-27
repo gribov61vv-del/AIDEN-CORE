@@ -1,0 +1,9 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+if [ "$#" -eq 0 ]; then
+  echo 'Использование: aiden-bridge "текст запроса"' >&2
+  exit 2
+fi
+python3 "$HOME/AIDEN-CORE/bin/chatgpt_bridge.py" <<JSON
+{"message": $(python3 -c 'import json,sys; print(json.dumps(" ".join(sys.argv[1:]), ensure_ascii=False))' "$@")}
+JSON
