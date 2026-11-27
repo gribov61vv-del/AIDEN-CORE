@@ -1,7 +1,19 @@
+import os
 import pytest
-from utils import *
+
+# This upstream llama.cpp integration test depends on a separate test harness.
+# Keep it out of collection when that optional harness is not part of this repo.
+_utils = pytest.importorskip(
+    "utils",
+    reason="llama.cpp upstream test harness is not bundled with AIDEN-CORE",
+)
+
 import base64
 import requests
+
+ServerProcess = _utils.ServerProcess
+ServerPreset = _utils.ServerPreset
+match_regex = _utils.match_regex
 
 server: ServerProcess
 
