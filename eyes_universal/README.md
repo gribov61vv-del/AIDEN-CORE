@@ -1,53 +1,36 @@
-# AIDEN EYES UNIVERSAL 0.2.0
+# AIDEN Eyes Universal
 
-Модульная система приёма наблюдений из независимых физических каналов.
+Модульная система сбора наблюдений из разных физических каналов. Каждый канал подключается отдельным адаптером; численные данные разных физических модальностей не смешиваются без валидированной модели.
 
-## Готово
-- Observation: время, источник, единицы, уверенность, метаданные.
-- Реестр адаптеров, безопасная инвентаризация локальных интерфейсов.
-- Демонстрационный ручной адаптер и группировка наблюдений без выдуманного объединения величин.
-- Android camera adapter через Termux:API: информация о камерах и одиночный снимок только по явному вызову.
-- Android sensors adapter через termux-sensor: чтение только по явному вызову.
-- Loopback status API: 127.0.0.1:8005/status, ручной запуск.
+## Android Sensor Companion
 
-## Тесты
-Из `~/AIDEN-CORE`:
+`hands/templates/aiden_sensors.java` — исходный шаблон нативного Android-компаньона. Он использует Android `SensorManager`, обнаруживает установленные в телефоне датчики и отдаёт каталог и последние показания через HTTP только на `127.0.0.1:8765`.
+
+Сбор показаний активен, пока приложение открыто на переднем плане. При сворачивании приложения сенсоры отписываются; HTTP-мост доступен только в течение жизни Activity. Сеть наружу не открывается. Доступные датчики определяются самим Android и конкретной моделью телефона.
+
+### Сборка APK на телефоне
+
 ```sh
-python -m unittest eyes_universal.test_core -v
-python -m compileall -q eyes_universal
+cd ~/AIDEN-CORE
+python -m hands.apk_builder init aiden_sensors --label "AIDEN Sensor Companion" --template sensors
+python -m hands.apk_builder build aiden_sensors
 ```
 
-## Камера
-```python
-from eyes_universal.adapters.android_camera import AndroidCamera
-camera = AndroidCamera(camera_id='0')
-print(camera.info())                 # только список камер
-# Снимок выполняется только при явном вызове:
-observation = camera.observe(output_path='/data/data/com.termux/files/home/aiden-test.jpg')
-print(observation.to_dict())
-```
-Сначала Android должен выдать приложению необходимые разрешения. Команда `observe()` делает один снимок, не запускает фоновой съёмки.
+APK: `~/storage/downloads/aiden_sensors.apk`.
 
-## Датчики Android
-```python
-from eyes_universal.adapters.termux_sensors import TermuxSensors
-sensors = TermuxSensors()
-print(sensors.list_sensors())
-# Один запрос показаний:
-print(sensors.observe(count=1).to_dict())
-```
-Требуется совместимое приложение-компаньон Termux:API. Наличие CLI-команды само по себе не означает, что companion установлен и доступен.
+### API
 
-## API
-```sh
-python -m eyes_universal.api
-```
-Открыть `http://127.0.0.1:8005/status` локально.
+- `GET http://127.0.0.1:8765/status` — состояние компаньона.
+- `GET http://127.0.0.1:8765/sensors` — каталог датчиков и последние показания.
+- `GET http://127.0.0.1:8005/status` — состояние AIDEN Eyes и подключённого компаньона.
+- `GET http://127.0.0.1:8005/sensors` — прокси наблюдения в формате `Observation`.
 
-## Следующие адаптеры
-- IP-камеры: явный адрес и доступ владельца, без сканирования чужих сетей.
-- USB/serial: по протоколу конкретного прибора.
-- Тепловизор, SDR, радар/mmWave, ультразвук: при наличии физического датчика и интерфейса.
-- Гравиметрия: специализированный измерительный прибор.
+Termux:API остаётся резервным адаптером. Нативный компаньон не требует установки Termux:API из Google Play.
 
-Ограничения: смартфон не является гравитационной камерой; никакой адаптер не обещает видеть сквозь стены без соответствующего физического измерения. Доступ к датчикам не включается автоматически.
+## Safety and limits
+
+- No automatic camera capture.
+- No network scanning.
+- Sensor readings are sampled only while the companion Activity is foregrounded.
+- The companion binds only to loopback (`127.0.0.1`).
+- Sensor values are raw device readings, not calibrated scientific measurements.

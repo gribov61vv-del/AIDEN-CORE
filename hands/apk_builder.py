@@ -38,7 +38,7 @@ def valid_slug(slug):
     return slug
 
 def render_manifest(package, template):
-    internet = '    <uses-permission android:name="android.permission.INTERNET" />\n' if template in ("control", "pikachu") else ""
+    internet = '    <uses-permission android:name="android.permission.INTERNET" />\n' if template in ("control", "pikachu", "sensors") else ""
     cleartext = ' android:usesCleartextTraffic="true"' if template in ("control", "pikachu") else ""
     return f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
 {internet}    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="28" />
@@ -161,7 +161,8 @@ def build_project(slug):
     stub_classes = build / "stub_classes"; stub_classes.mkdir()
     stub_sources = [str(p) for p in stubs.rglob("*.java")]
     run([TOOLS["javac"], "-source", "8", "-target", "8", "-d", stub_classes, *stub_sources])
-    run([TOOLS["javac"], "-source", "8", "-target", "8", "-classpath", stub_classes,
+    compile_classpath = PREFIX / "share" / "java" / "android.jar" if template == "sensors" else stub_classes
+    run([TOOLS["javac"], "-source", "8", "-target", "8", "-classpath", compile_classpath,
          "-d", classes, str(expected_java)])
     class_files = [str(p) for p in classes.rglob("*.class")]
     run([TOOLS["d8"], "--release", "--min-api", str(cfg.get("min_sdk", 23)),

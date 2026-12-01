@@ -1,10 +1,14 @@
 """Safe built-in Android app templates for AIDEN APK Builder."""
 import json
-ALLOWED_TEMPLATES = ("demo", "calculator", "counter", "spec", "control", "pikachu")
+from pathlib import Path
+ALLOWED_TEMPLATES = ("demo", "calculator", "counter", "spec", "control", "pikachu", "sensors")
 
 def render_source(package: str, label: str, template: str) -> str:
     if template not in ALLOWED_TEMPLATES:
         raise ValueError("template_not_allowed")
+    if template == "sensors":
+        source = Path(__file__).resolve().parent / "templates" / "aiden_sensors.java"
+        return source.read_text(encoding="utf-8").replace("PACKAGE_NAME", package)
     if template in ("control", "pikachu"):
         return """package PACKAGE_NAME;
 import android.app.Activity;
