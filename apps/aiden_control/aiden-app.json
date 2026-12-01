@@ -1,0 +1,8 @@
+{
+  "id": "aiden_control",
+  "package": "local.aiden.aiden_control",
+  "label": "AIDEN Control",
+  "template": "control",
+  "min_sdk": 23,
+  "target_sdk": 28
+}

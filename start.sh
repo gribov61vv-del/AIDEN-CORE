@@ -1,39 +1,44 @@
 #!/data/data/com.termux/files/usr/bin/bash
+# AIDEN canonical safe launcher: one owner for the core stack + voice gateway.
+# Existing healthy services are preserved; no broad process-kill commands.
 set -u
-ROOT="$HOME/AIDEN-CORE"
-WOVPY="python"
-PIKAPY="$HOME/venv_aiden/bin/python"
-LOG="$ROOT/logs"
-mkdir -p "$LOG"
 
-pkill -f "$ROOT/servers/wov/api.py" 2>/dev/null || true
-pkill -f "$ROOT/servers/pikachu/api.py" 2>/dev/null || true
-sleep 1
+CORE="$HOME/AIDEN-CORE"
+PRIMARY="$HOME/AIDEN_FINAL_BUILD/bin/START_ALL.sh"
+VOICE="$CORE/voice_gateway/start.sh"
 
-echo "=== AIDEN SYSTEM START ==="
-
-nohup "$WOVPY" "$ROOT/servers/wov/api.py" >"$LOG/wov.log" 2>&1 &
-echo $! > "$LOG/wov.pid"
-
-nohup "$PIKAPY" -m uvicorn api:app --app-dir "$ROOT/servers/pikachu" \
-  --host 127.0.0.1 --port 8001 >"$LOG/pikachu.log" 2>&1 &
-echo $! > "$LOG/pikachu.pid"
-
-if [ -f "$ROOT/core/Symbiosis/launcher.py" ]; then
-  nohup "$PIKAPY" "$ROOT/core/Symbiosis/launcher.py" >"$LOG/symbiosis.log" 2>&1 &
-  echo $! > "$LOG/symbiosis.pid"
+if [ ! -f "$PRIMARY" ]; then
+  echo "AIDEN primary launcher missing: $PRIMARY"
+  exit 2
+fi
+if [ ! -f "$VOICE" ]; then
+  echo "AIDEN voice launcher missing: $VOICE"
+  exit 2
 fi
 
-sleep 3
+echo "=== AIDEN UNIFIED START ==="
+bash "$PRIMARY"
+core_rc=$?
 
 echo
-echo "========== STATUS =========="
-kill -0 "$(cat "$LOG/wov.pid")" 2>/dev/null && echo "WOV / FLASK : ONLINE" || echo "WOV / FLASK : OFFLINE"
-kill -0 "$(cat "$LOG/pikachu.pid")" 2>/dev/null && echo "PIKACHU      : ONLINE" || echo "PIKACHU      : OFFLINE"
-[ -f "$ROOT/core/Symbiosis/launcher.py" ] && kill -0 "$(cat "$LOG/symbiosis.pid")" 2>/dev/null && echo "SYMBIOSIS    : ONLINE" || echo "SYMBIOSIS    : OFFLINE"
-find "$ROOT/eyes" -type f 2>/dev/null | grep -q . && echo "EYES         : FOUND" || echo "EYES         : NOT_FOUND"
-find "$ROOT/hands" -type f 2>/dev/null | grep -q . && echo "HANDS        : FOUND" || echo "HANDS        : NOT_FOUND"
+echo "=== VOICE GATEWAY ==="
+bash "$VOICE"
+voice_rc=$?
+
 echo
-echo "WOV:      http://127.0.0.1:8000"
-echo "PIKACHU:  http://127.0.0.1:8001"
-echo "============================"
+echo "=== FINAL HEALTH ==="
+overall=0
+for item in "WOV|8000|ping" "PIKACHU|8001|ping" "TRIAD|8002|ping" "LLAMA|8003|health" "VOICE|8004|ping"; do
+  IFS='|' read -r name port endpoint <<< "$item"
+  if curl -fsS --max-time 3 "http://127.0.0.1:$port/$endpoint" >/dev/null 2>&1; then
+    echo "$name: HEALTHY ($port)"
+  else
+    echo "$name: OFFLINE ($port)"
+    overall=1
+  fi
+done
+
+[ "$core_rc" -eq 0 ] || overall=1
+[ "$voice_rc" -eq 0 ] || overall=1
+echo "Logs: $CORE/logs and $HOME/AIDEN_FINAL_BUILD/logs"
+exit "$overall"
